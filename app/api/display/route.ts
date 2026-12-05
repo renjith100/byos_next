@@ -6,6 +6,7 @@ import {
 	normalizeRefreshSchedule,
 } from "@/lib/device/defaults";
 import { parseRequestHeaders } from "@/lib/device/request-headers";
+import { deviceStatusQuery } from "@/lib/display/device-status";
 import {
 	MINUTE_ALIGNED_SCREENS,
 	secondsUntilNextMinute,
@@ -212,6 +213,15 @@ export async function GET(request: Request) {
 					if (isTopOfHour(timezone)) sound = soundFor("chime", timezone);
 				}
 				break;
+		}
+
+		// Single screens get the device's battery and Wi-Fi in the picture's
+		// address, for screens that draw a status bar (e.g. the clock).
+		if (device.display_mode === DeviceDisplayMode.SCREEN) {
+			const statusQuery = deviceStatusQuery(headers);
+			if (statusQuery) {
+				imageUrl += `${imageUrl.includes("?") ? "&" : "?"}${statusQuery}`;
+			}
 		}
 
 		precacheImageInBackground(imageUrl, device.friendly_id);

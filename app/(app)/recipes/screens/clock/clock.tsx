@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { StatusBar } from "@/components/recipes/status-bar";
+import type { DeviceStatus } from "@/lib/display/device-status";
 import {
 	DEFAULT_IMAGE_HEIGHT,
 	DEFAULT_IMAGE_WIDTH,
@@ -85,11 +87,13 @@ export default function Clock({
 	height = DEFAULT_IMAGE_HEIGHT,
 	screen,
 	data,
+	status,
 }: {
 	width?: number;
 	height?: number;
 	screen?: ScreenProfile;
 	data: ClockData;
+	status?: DeviceStatus;
 }) {
 	const screenProfile = screen ?? createScreenProfile({ width, height });
 	// In a Mixup the clock gets half the screen or less: smaller digits.
@@ -100,7 +104,8 @@ export default function Clock({
 			width={screenProfile.logicalWidth}
 			height={screenProfile.logicalHeight}
 		>
-			<div className="flex flex-col w-full h-full items-center justify-center bg-white text-black">
+			<div className="relative flex flex-col w-full h-full items-center justify-center bg-white text-black">
+				{small ? null : <StatusBar status={status} />}
 				<div className="flex flex-row items-end">
 					<div
 						className={`font-inter leading-none ${small ? "text-8xl" : "text-[11rem] 2xl:text-[16rem]"}`}
@@ -152,7 +157,13 @@ export const definition: RecipeDefinition<
 	paramsSchema,
 	dataSchema,
 	getData: async (params) => getClockData(params),
-	Component: ({ width, height, screen, data }) => (
-		<Clock width={width} height={height} screen={screen} data={data} />
+	Component: ({ width, height, screen, data, status }) => (
+		<Clock
+			width={width}
+			height={height}
+			screen={screen}
+			data={data}
+			status={status}
+		/>
 	),
 };

@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import type { DeviceStatus } from "@/lib/display/device-status";
 import {
 	type RenderDeviceImageResult,
 	renderDeviceImage,
@@ -40,6 +41,7 @@ type RenderRecipeArgs = {
 	palette?: TrmnlPalette | null;
 	paletteId?: string | null;
 	deviceProfile?: DeviceProfile | null;
+	status?: DeviceStatus;
 };
 
 /**
@@ -55,6 +57,7 @@ export async function renderRecipeToImage({
 	palette,
 	paletteId,
 	deviceProfile,
+	status,
 }: RenderRecipeArgs): Promise<RasterizeResults> {
 	const profile =
 		deviceProfile ?? (model ? { model, palette: palette ?? null } : null);
@@ -75,6 +78,7 @@ export async function renderRecipeToImage({
 			screen,
 			params,
 			data,
+			status,
 		});
 		return rasterize({
 			slug,
@@ -122,6 +126,7 @@ export async function renderRecipeForDevice({
 	height,
 	userId,
 	cookies,
+	status,
 }: {
 	slug: string;
 	profile: DeviceProfile;
@@ -129,6 +134,7 @@ export async function renderRecipeForDevice({
 	height?: number;
 	userId?: string | null;
 	cookies?: string;
+	status?: DeviceStatus;
 }): Promise<RenderDeviceImageResult | null> {
 	const renderProfile =
 		width !== undefined || height !== undefined
@@ -150,6 +156,7 @@ export async function renderRecipeForDevice({
 		model: profile.model,
 		palette: profile.palette,
 		paletteId: renderProfile.palette?.id ?? null,
+		status,
 	});
 
 	if (!renders.png) return null;

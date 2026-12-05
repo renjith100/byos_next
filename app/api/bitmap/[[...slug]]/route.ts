@@ -8,6 +8,7 @@ import {
 	parseRequestHeaders,
 	resolveUserIdFromApiKey,
 } from "@/lib/device/request-headers";
+import { parseDeviceStatus } from "@/lib/display/device-status";
 import {
 	DEFAULT_IMAGE_HEIGHT,
 	DEFAULT_IMAGE_WIDTH,
@@ -80,6 +81,8 @@ export async function GET(
 			height: imageHeight,
 			userId,
 			cookies: cookieHeader || undefined,
+			// Battery and Wi-Fi, added to the address by /api/display
+			status: parseDeviceStatus(searchParams),
 		});
 
 		if (!image?.buffer.length) {
