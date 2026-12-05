@@ -2,7 +2,15 @@ import { firmwareUpdatesEnabled } from "./firmware";
 
 describe("firmwareUpdatesEnabled", () => {
 	it("is on by default and for other values", () => {
-		expect(firmwareUpdatesEnabled(undefined)).toBe(true);
+		// Check the real default, whatever this machine's .env says
+		const saved = process.env.FIRMWARE_UPDATES;
+		delete process.env.FIRMWARE_UPDATES;
+		try {
+			expect(firmwareUpdatesEnabled()).toBe(true);
+		} finally {
+			if (saved === undefined) delete process.env.FIRMWARE_UPDATES;
+			else process.env.FIRMWARE_UPDATES = saved;
+		}
 		expect(firmwareUpdatesEnabled("")).toBe(true);
 		expect(firmwareUpdatesEnabled("true")).toBe(true);
 	});
