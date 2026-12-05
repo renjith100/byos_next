@@ -6,6 +6,10 @@ import {
 	normalizeRefreshSchedule,
 } from "@/lib/device/defaults";
 import { parseRequestHeaders } from "@/lib/device/request-headers";
+import {
+	MINUTE_ALIGNED_SCREENS,
+	secondsUntilNextMinute,
+} from "@/lib/display/minute-refresh";
 import { selectDisplayForDevice } from "@/lib/display/select";
 import { getLatestFirmware, isUpdateAvailable } from "@/lib/firmware";
 import { logError, logInfo } from "@/lib/logger";
@@ -190,6 +194,14 @@ export async function GET(request: Request) {
 					DEFAULT_REFRESH_RATE,
 					device.timezone || "UTC",
 				);
+				// A single clock screen redraws just after each full minute
+				// (playlists and mixups keep their own timing).
+				if (
+					device.display_mode === DeviceDisplayMode.SCREEN &&
+					MINUTE_ALIGNED_SCREENS.has(screenToDisplay)
+				) {
+					dynamicRefreshRate = secondsUntilNextMinute();
+				}
 				break;
 		}
 
