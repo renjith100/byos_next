@@ -12,7 +12,11 @@ import {
 } from "@/lib/display/minute-refresh";
 import { selectDisplayForDevice } from "@/lib/display/select";
 import { isTopOfHour, type SoundNote, soundFor } from "@/lib/display/sounds";
-import { getLatestFirmware, isUpdateAvailable } from "@/lib/firmware";
+import {
+	firmwareUpdatesEnabled,
+	getLatestFirmware,
+	isUpdateAvailable,
+} from "@/lib/firmware";
 import { logError, logInfo } from "@/lib/logger";
 import { DeviceDisplayMode } from "@/lib/mixup/constants";
 import {
@@ -236,10 +240,9 @@ export async function GET(request: Request) {
 
 		// FIRMWARE_UPDATES=false: never ask devices to install TRMNL's official
 		// firmware (it would replace a self-built one, e.g. with a speaker).
-		const latestFirmware =
-			process.env.FIRMWARE_UPDATES === "false"
-				? null
-				: await getLatestFirmware();
+		const latestFirmware = firmwareUpdatesEnabled()
+			? await getLatestFirmware()
+			: null;
 		if (
 			latestFirmware &&
 			isUpdateAvailable(device.firmware_version, latestFirmware.version)

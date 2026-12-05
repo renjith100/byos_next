@@ -33,6 +33,17 @@ export function getFirmwareUrl(version: string): string {
 }
 
 /**
+ * FIRMWARE_UPDATES=false (also 0, no or off, any case) stops the server from
+ * asking devices to install TRMNL's official firmware. Default: on.
+ */
+export function firmwareUpdatesEnabled(
+	value: string | undefined = process.env.FIRMWARE_UPDATES,
+): boolean {
+	const v = (value ?? "").trim().toLowerCase();
+	return !["false", "0", "no", "off"].includes(v);
+}
+
+/**
  * Check if a firmware update is available
  * @param currentVersion - Current device firmware version
  * @param latestVersion - Latest available firmware version

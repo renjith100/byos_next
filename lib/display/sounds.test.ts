@@ -35,6 +35,14 @@ describe("quiet hours 00:00-07:00", () => {
 	});
 });
 
+describe("an unknown time zone", () => {
+	it("gives no sound and doesn't throw", () => {
+		expect(isTopOfHour("India/Kolkata", ist(14, 0))).toBe(false);
+		expect(isQuietTime("Mars/Olympus", ist(14, 0))).toBe(true);
+		expect(soundFor("chime", "Mars/Olympus", ist(14, 0))).toBeUndefined();
+	});
+});
+
 describe("SOUNDS", () => {
 	it("stay within the firmware's limits (8 notes, 2 s, 4000 Hz)", () => {
 		for (const notes of Object.values(SOUNDS)) {

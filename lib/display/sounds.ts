@@ -31,26 +31,38 @@ export type SoundName = keyof typeof SOUNDS;
 /** No sound from any screen from 00:00 up to 07:00, device time. */
 export const QUIET_HOURS = { fromHour: 0, toHour: 7 };
 
+/** Hour and minute in the time zone, or undefined if they can't be read
+ * (e.g. an unknown time zone name). Unreadable time means no sound. */
 function localTime(timezone: string, now: Date) {
-	const parts = new Intl.DateTimeFormat("en-GB", {
-		timeZone: timezone,
-		hour: "2-digit",
-		minute: "2-digit",
-		hourCycle: "h23",
-	}).formatToParts(now);
+	let parts: Intl.DateTimeFormatPart[];
+	try {
+		parts = new Intl.DateTimeFormat("en-GB", {
+			timeZone: timezone,
+			hour: "2-digit",
+			minute: "2-digit",
+			hourCycle: "h23",
+		}).formatToParts(now);
+	} catch {
+		return undefined;
+	}
 	const get = (type: string) =>
-		Number(parts.find((p) => p.type === type)?.value ?? 0);
-	return { hour: get("hour"), minute: get("minute") };
+		Number.parseInt(parts.find((p) => p.type === type)?.value ?? "", 10);
+	const hour = get("hour");
+	const minute = get("minute");
+	if (Number.isNaN(hour) || Number.isNaN(minute)) return undefined;
+	return { hour, minute };
 }
 
+/** True from 00:00 up to 07:00 device time, and when the time can't be read. */
 export function isQuietTime(timezone: string, now: Date = new Date()) {
-	const { hour } = localTime(timezone, now);
-	return hour >= QUIET_HOURS.fromHour && hour < QUIET_HOURS.toHour;
+	const time = localTime(timezone, now);
+	if (!time) return true;
+	return time.hour >= QUIET_HOURS.fromHour && time.hour < QUIET_HOURS.toHour;
 }
 
 /** True during the first minute of an hour (HH:00), device time. */
 export function isTopOfHour(timezone: string, now: Date = new Date()) {
-	return localTime(timezone, now).minute === 0;
+	return localTime(timezone, now)?.minute === 0;
 }
 
 /** The notes for a sound, or undefined during quiet hours. */
