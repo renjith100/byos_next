@@ -11,7 +11,12 @@ import {
 	secondsUntilNextMinute,
 } from "@/lib/display/minute-refresh";
 import { selectDisplayForDevice } from "@/lib/display/select";
-import { getLatestFirmware, isUpdateAvailable } from "@/lib/firmware";
+import { isTopOfHour, type SoundNote, soundFor } from "@/lib/display/sounds";
+import {
+	firmwareUpdatesEnabled,
+	getLatestFirmware,
+	isUpdateAvailable,
+} from "@/lib/firmware";
 import { logError, logInfo } from "@/lib/logger";
 import { DeviceDisplayMode } from "@/lib/mixup/constants";
 import {
@@ -97,6 +102,8 @@ export async function GET(request: Request) {
 
 		let { screen: screenToDisplay, imageUrl } = selection;
 		let dynamicRefreshRate: number;
+		let sound: SoundNote[] | undefined;
+		const timezone = device.timezone || "UTC";
 
 		switch (device.display_mode) {
 			case DeviceDisplayMode.PLAYLIST: {
@@ -201,6 +208,8 @@ export async function GET(request: Request) {
 					MINUTE_ALIGNED_SCREENS.has(screenToDisplay)
 				) {
 					dynamicRefreshRate = secondsUntilNextMinute();
+					// Chime with each new hour (not in quiet hours)
+					if (isTopOfHour(timezone)) sound = soundFor("chime", timezone);
 				}
 				break;
 		}
@@ -227,7 +236,13 @@ export async function GET(request: Request) {
 			temperature_profile: device.temperature_profile ?? "default",
 		};
 
-		const latestFirmware = await getLatestFirmware();
+		if (sound) firmwareExtra.sound = sound;
+
+		// FIRMWARE_UPDATES=false: never ask devices to install TRMNL's official
+		// firmware (it would replace a self-built one, e.g. with a speaker).
+		const latestFirmware = firmwareUpdatesEnabled()
+			? await getLatestFirmware()
+			: null;
 		if (
 			latestFirmware &&
 			isUpdateAvailable(device.firmware_version, latestFirmware.version)
