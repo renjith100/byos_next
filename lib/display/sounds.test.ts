@@ -36,11 +36,11 @@ describe("quiet hours 00:00-07:00", () => {
 });
 
 describe("SOUNDS", () => {
-	it("stay within the firmware's limits (8 notes, 2 s, 8000 Hz)", () => {
+	it("stay within the firmware's limits (8 notes, 2 s, 4000 Hz)", () => {
 		for (const notes of Object.values(SOUNDS)) {
 			expect(notes.length).toBeLessThanOrEqual(8);
 			expect(notes.reduce((t, n) => t + n.ms, 0)).toBeLessThanOrEqual(2000);
-			for (const n of notes) expect(n.hz).toBeLessThanOrEqual(8000);
+			for (const n of notes) expect(n.hz).toBeLessThanOrEqual(4000);
 		}
 	});
 });
