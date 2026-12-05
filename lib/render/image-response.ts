@@ -13,6 +13,8 @@ export function imageResponse(
 		headers: {
 			"Content-Type": image.mime_type,
 			"Content-Length": image.buffer.length.toString(),
+			// Recipes cache their own data; a CDN copy of the picture goes stale
+			"Cache-Control": "no-store",
 			...(image.size_limit_exceeded
 				? { "X-TRMNL-Image-Size-Limit-Exceeded": "true" }
 				: {}),
