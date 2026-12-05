@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { z } from "zod";
+import type { DeviceStatus } from "@/lib/display/device-status";
 import type { ScreenProfile } from "@/lib/trmnl/screen-profile";
 
 export type RecipeAuthor = {
@@ -41,6 +42,8 @@ export type RecipeRenderProps = {
 	width?: number;
 	height?: number;
 	screen?: ScreenProfile;
+	/** The device's battery and Wi-Fi, when the picture is for a device. */
+	status?: DeviceStatus;
 };
 
 /**
