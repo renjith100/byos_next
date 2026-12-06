@@ -12,6 +12,11 @@ import {
 	secondsUntilNextMinute,
 } from "@/lib/display/minute-refresh";
 import { selectDisplayForDevice } from "@/lib/display/select";
+import {
+	HOURLY_SCREENS,
+	isMinuteOfHour,
+	secondsUntilMinuteOfHour,
+} from "@/lib/display/hourly-refresh";
 import { isTopOfHour, type SoundNote, soundFor } from "@/lib/display/sounds";
 import {
 	firmwareUpdatesEnabled,
@@ -211,6 +216,17 @@ export async function GET(request: Request) {
 					dynamicRefreshRate = secondsUntilNextMinute();
 					// Chime with each new hour (not in quiet hours)
 					if (isTopOfHour(timezone)) sound = soundFor("chime", timezone);
+				}
+				// An hourly screen (e.g. Nilapadu) redraws at its minute past each
+				// hour and beeps then, so a button press stays quiet.
+				if (
+					device.display_mode === DeviceDisplayMode.SCREEN &&
+					HOURLY_SCREENS.has(screenToDisplay)
+				) {
+					const hourlyMinute = HOURLY_SCREENS.get(screenToDisplay) ?? 0;
+					dynamicRefreshRate = secondsUntilMinuteOfHour(hourlyMinute, timezone);
+					if (isMinuteOfHour(hourlyMinute, timezone))
+						sound = soundFor("beep", timezone);
 				}
 				break;
 		}

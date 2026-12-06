@@ -14,6 +14,7 @@ export const reactRecipeLoaders: Record<string, RecipeModuleLoader> = {
 		import("../../app/(app)/recipes/screens/hacker-news/hacker-news"),
 	"local-news": () =>
 		import("../../app/(app)/recipes/screens/local-news/local-news"),
+	nilapadu: () => import("../../app/(app)/recipes/screens/nilapadu/nilapadu"),
 	"not-found": () =>
 		import("../../app/(app)/recipes/screens/not-found/not-found"),
 	"responsive-example": () =>
@@ -35,6 +36,7 @@ export const reactRecipeSlugs = [
 	"clock",
 	"hacker-news",
 	"local-news",
+	"nilapadu",
 	"not-found",
 	"responsive-example",
 	"simple-text",
