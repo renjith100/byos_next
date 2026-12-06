@@ -26,22 +26,26 @@ export const paramsSchema = z.object({
 		.meta({ title: "Time zone" }),
 });
 
+const count = z.number().int().nonnegative();
+
 const front = z.object({
 	name: z.string(),
-	covered: z.number(),
-	total: z.number(),
+	covered: count,
+	total: count,
 });
 
 export const dataSchema = z.object({
-	date: z.string().default(""),
+	// Times stay ISO strings here: the component formats them in the device's
+	// time zone (from the picture's address), with `timezone` as the fallback.
+	timezone: z.string().default("Asia/Kolkata"),
+	now: z.string().default(""),
 	topic: z.string().default(""),
 	headline: z.string().default(""),
-	covered: z.number().default(0),
-	total: z.number().default(0),
-	lastReport: z.string().default(""),
+	covered: count.default(0),
+	total: count.default(0),
+	lastReportAt: z.string().default(""),
 	fronts: z.array(front).default([]),
-	updated: z.string().default(""),
-	next: z.string().default(""),
+	updatedAt: z.string().default(""),
 	message: z.string().optional(),
 });
 
@@ -77,10 +81,9 @@ const hhmm = (d: Date, timeZone: string) =>
 
 /** "40 മിനിറ്റ് മുമ്പ്", as Nilapadu's own cards say it. */
 export function timeAgo(iso: string, now: Date): string {
-	const minutes = Math.max(
-		0,
-		Math.round((now.getTime() - Date.parse(iso)) / 60_000),
-	);
+	const at = Date.parse(iso);
+	if (Number.isNaN(at) || Number.isNaN(now.getTime())) return "";
+	const minutes = Math.max(0, Math.round((now.getTime() - at) / 60_000));
 	if (minutes < 1) return "ഇപ്പോൾ";
 	if (minutes < 60) return `${minutes} മിനിറ്റ് മുമ്പ്`;
 	const hours = Math.round(minutes / 60);
@@ -106,20 +109,15 @@ export async function getNilapaduData(
 	params: z.infer<typeof paramsSchema>,
 	now: Date = new Date(),
 ): Promise<NilapaduData> {
-	const timeZone = safeTimezone(params.timezone);
 	const base = {
-		date: new Intl.DateTimeFormat("ml-IN", {
-			timeZone,
-			day: "numeric",
-			month: "long",
-			weekday: "long",
-		}).format(now),
-		next: nextRedraw(now, timeZone),
+		timezone: safeTimezone(params.timezone),
+		now: now.toISOString(),
 	};
 	try {
 		const res = await fetch(API_URL, {
 			cache: "no-store",
-			signal: AbortSignal.timeout(10_000),
+			// Under the runtime's own 10 s limit, so our message wins.
+			signal: AbortSignal.timeout(8_000),
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 		const top = (await res.json()) as ApiTop;
@@ -133,9 +131,9 @@ export async function getNilapaduData(
 			headline: clean(lead.headline),
 			covered: lead.outlets.covered,
 			total: lead.outlets.total,
-			lastReport: timeAgo(lead.lastReportAt, now),
+			lastReportAt: lead.lastReportAt ?? "",
 			fronts: lead.fronts,
-			updated: top.updatedAt ? hhmm(new Date(top.updatedAt), timeZone) : "",
+			updatedAt: top.updatedAt ?? "",
 		});
 	} catch (error) {
 		console.error("Nilapadu screen: fetch failed", error);
@@ -263,6 +261,25 @@ export default function Nilapadu({
 	status?: DeviceStatus;
 }) {
 	const screenProfile = screen ?? createScreenProfile({ width, height });
+	// The device's zone (the one the server wakes it by), else the setting.
+	const tz = safeTimezone(status?.timezone ?? data.timezone);
+	const now = data.now ? new Date(data.now) : new Date();
+	const date = new Intl.DateTimeFormat("ml-IN", {
+		timeZone: tz,
+		day: "numeric",
+		month: "long",
+		weekday: "long",
+	}).format(now);
+	const updated =
+		data.updatedAt && !Number.isNaN(Date.parse(data.updatedAt))
+			? hhmm(new Date(data.updatedAt), tz)
+			: "";
+	const next = nextRedraw(now, tz);
+	const lastReport = timeAgo(data.lastReportAt, now);
+	// No headline means no usable story (e.g. the runtime gave up waiting and
+	// used empty data): say Nilapadu isn't available rather than "0 of 0".
+	const message =
+		data.message ?? (data.headline ? undefined : "നിലപാട് ഇപ്പോൾ ലഭ്യമല്ല");
 
 	return (
 		<PreSatori
@@ -292,7 +309,7 @@ export default function Nilapadu({
 						നിലപാട്
 					</div>
 					<div className={ML} style={{ display: "flex", fontSize: 17 }}>
-						{data.date}
+						{date}
 					</div>
 				</Row>
 				<div
@@ -314,7 +331,7 @@ export default function Nilapadu({
 					}}
 				/>
 
-				{data.message ? (
+				{message ? (
 					<div
 						className={ML}
 						style={{
@@ -326,7 +343,7 @@ export default function Nilapadu({
 							fontWeight: 700,
 						}}
 					>
-						{data.message}
+						{message}
 					</div>
 				) : (
 					<>
@@ -357,8 +374,8 @@ export default function Nilapadu({
 						</div>
 						<Row style={{ fontSize: 18, marginTop: 4 }}>
 							{`${data.total} മാധ്യമങ്ങളിൽ ${data.covered} എണ്ണം റിപ്പോർട്ട് ചെയ്തു`}
-							<Dot />
-							{`അവസാന റിപ്പോർട്ട് ${data.lastReport}`}
+							{lastReport ? <Dot /> : null}
+							{lastReport ? `അവസാന റിപ്പോർട്ട് ${lastReport}` : ""}
 						</Row>
 						{/* The empty space goes here, so the fronts sit at the bottom. */}
 						<div className={ML} style={{ display: "flex", flexGrow: 1 }} />
@@ -383,17 +400,21 @@ export default function Nilapadu({
 						marginTop: 12,
 					}}
 				>
-					<Row style={{ alignItems: "center", gap: 6 }}>
-						<Square filled />
-						റിപ്പോർട്ട് ചെയ്തു
-						<div className={ML} style={{ display: "flex", width: 10 }} />
-						<Square filled={false} />
-						ചെയ്തില്ല
-					</Row>
+					{message ? (
+						<div className={ML} style={{ display: "flex" }} />
+					) : (
+						<Row style={{ alignItems: "center", gap: 6 }}>
+							<Square filled />
+							റിപ്പോർട്ട് ചെയ്തു
+							<div className={ML} style={{ display: "flex", width: 10 }} />
+							<Square filled={false} />
+							ചെയ്തില്ല
+						</Row>
+					)}
 					<Row>
-						{data.updated ? `പുതുക്കിയത് ${data.updated}` : ""}
-						{data.updated && data.next ? <Dot /> : null}
-						{data.next ? `അടുത്തത് ${data.next}` : ""}
+						{updated ? `പുതുക്കിയത് ${updated}` : ""}
+						{updated && next ? <Dot /> : null}
+						{next ? `അടുത്തത് ${next}` : ""}
 					</Row>
 				</Row>
 			</div>

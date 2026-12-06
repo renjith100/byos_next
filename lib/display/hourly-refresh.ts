@@ -15,6 +15,12 @@ const MARGIN_SECONDS = 2;
 /** Never tell the device to sleep less than this. */
 const MIN_SECONDS = 5;
 
+/** Over an hour's sleep the device's timer drifts, and waking takes Wi-Fi
+ * time: a wake this close before the minute, or this long after it, counts
+ * as the hourly redraw (it beeps, and sleeps until the next hour). */
+const EARLY_MS = 2 * 60_000;
+const LATE_MS = 5 * 60_000;
+
 /** Minute and second of the hour in the time zone (UTC if it can't be read).
  * Time zones such as India's are offset by half an hour, so the minute must
  * be read in the device's own zone. */
@@ -34,27 +40,36 @@ function minuteAndSecond(timezone: string, now: Date) {
 	return { minute: get("minute"), second: get("second") };
 }
 
+/** Milliseconds from now to the next `minute` past the hour, device time
+ * (0 to 3600 s; 0 exactly at the minute). */
+function msToMinute(minute: number, timezone: string, now: Date): number {
+	const t = minuteAndSecond(timezone, now);
+	const ms =
+		((minute - t.minute) * 60 - t.second) * 1000 - (now.getTime() % 1000);
+	return ms < 0 ? ms + 3_600_000 : ms;
+}
+
 /** Seconds until just after the next `minute` past the hour, device time.
- * At that minute itself, waits for the next hour. */
+ * A wake at the minute, or up to 2 minutes early, waits for the next hour. */
 export function secondsUntilMinuteOfHour(
 	minute: number,
 	timezone: string,
 	now: Date = new Date(),
 ): number {
-	const t = minuteAndSecond(timezone, now);
-	let ms =
-		((minute - t.minute) * 60 - t.second) * 1000 - (now.getTime() % 1000);
-	if (ms <= 0) ms += 3_600_000;
+	let ms = msToMinute(minute, timezone, now);
+	if (ms <= EARLY_MS) ms += 3_600_000;
 	// Round part-seconds up, so the device never wakes early.
 	const seconds = Math.ceil(ms / 1000);
 	return Math.max(seconds + MARGIN_SECONDS, MIN_SECONDS);
 }
 
-/** True during the given minute of the hour, device time. */
-export function isMinuteOfHour(
+/** True when this wake is the hourly redraw: from 2 minutes before the
+ * minute to 5 minutes after it, device time. */
+export function isHourlyWake(
 	minute: number,
 	timezone: string,
 	now: Date = new Date(),
 ): boolean {
-	return minuteAndSecond(timezone, now).minute === minute;
+	const ms = msToMinute(minute, timezone, now);
+	return ms <= EARLY_MS || ms >= 3_600_000 - LATE_MS;
 }

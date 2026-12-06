@@ -8,15 +8,15 @@ import {
 import { parseRequestHeaders } from "@/lib/device/request-headers";
 import { deviceStatusQuery } from "@/lib/display/device-status";
 import {
+	HOURLY_SCREENS,
+	isHourlyWake,
+	secondsUntilMinuteOfHour,
+} from "@/lib/display/hourly-refresh";
+import {
 	MINUTE_ALIGNED_SCREENS,
 	secondsUntilNextMinute,
 } from "@/lib/display/minute-refresh";
 import { selectDisplayForDevice } from "@/lib/display/select";
-import {
-	HOURLY_SCREENS,
-	isMinuteOfHour,
-	secondsUntilMinuteOfHour,
-} from "@/lib/display/hourly-refresh";
 import { isTopOfHour, type SoundNote, soundFor } from "@/lib/display/sounds";
 import {
 	firmwareUpdatesEnabled,
@@ -218,14 +218,18 @@ export async function GET(request: Request) {
 					if (isTopOfHour(timezone)) sound = soundFor("chime", timezone);
 				}
 				// An hourly screen (e.g. Nilapadu) redraws at its minute past each
-				// hour and beeps then, so a button press stays quiet.
+				// hour and beeps then, so a button press stays quiet. A longer sleep
+				// from the device's refresh schedule (e.g. at night) still wins.
 				if (
 					device.display_mode === DeviceDisplayMode.SCREEN &&
 					HOURLY_SCREENS.has(screenToDisplay)
 				) {
 					const hourlyMinute = HOURLY_SCREENS.get(screenToDisplay) ?? 0;
-					dynamicRefreshRate = secondsUntilMinuteOfHour(hourlyMinute, timezone);
-					if (isMinuteOfHour(hourlyMinute, timezone))
+					dynamicRefreshRate = Math.max(
+						dynamicRefreshRate,
+						secondsUntilMinuteOfHour(hourlyMinute, timezone),
+					);
+					if (isHourlyWake(hourlyMinute, timezone))
 						sound = soundFor("beep", timezone);
 				}
 				break;
@@ -234,7 +238,7 @@ export async function GET(request: Request) {
 		// Single screens get the device's battery and Wi-Fi in the picture's
 		// address, for screens that draw a status bar (e.g. the clock).
 		if (device.display_mode === DeviceDisplayMode.SCREEN) {
-			const statusQuery = deviceStatusQuery(headers);
+			const statusQuery = deviceStatusQuery(headers, timezone);
 			if (statusQuery) {
 				imageUrl += `${imageUrl.includes("?") ? "&" : "?"}${statusQuery}`;
 			}

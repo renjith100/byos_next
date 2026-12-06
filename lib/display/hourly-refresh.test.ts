@@ -1,4 +1,4 @@
-import { isMinuteOfHour, secondsUntilMinuteOfHour } from "./hourly-refresh";
+import { isHourlyWake, secondsUntilMinuteOfHour } from "./hourly-refresh";
 
 // 2026-12-06 16:52:00 UTC = 22:22:00 India time (UTC+5:30)
 const at2222 = Date.UTC(2026, 11, 6, 16, 52, 0);
@@ -27,20 +27,29 @@ describe("secondsUntilMinuteOfHour", () => {
 	});
 
 	it("rounds part-seconds up so it never wakes early", () => {
-		expect(secondsUntilMinuteOfHour(22, IN, new Date(at2222 - 60_500))).toBe(
-			61 + 2,
+		expect(secondsUntilMinuteOfHour(22, IN, new Date(at2222 - 180_500))).toBe(
+			181 + 2,
 		);
 	});
 
-	it("never goes below the minimum", () => {
-		expect(secondsUntilMinuteOfHour(22, IN, new Date(at2222 - 1000))).toBe(5);
+	it("a wake up to 2 minutes early counts as on time: next hour", () => {
+		// 22:21:58 India (timer ran a little fast) → 23:22:02, not a second redraw
+		expect(secondsUntilMinuteOfHour(22, IN, new Date(at2222 - 2000))).toBe(
+			3600 + 2 + 2,
+		);
 	});
 });
 
-describe("isMinuteOfHour", () => {
-	it("is true during :22 device time", () => {
-		expect(isMinuteOfHour(22, IN, new Date(at2222 + 59_000))).toBe(true);
-		expect(isMinuteOfHour(22, IN, new Date(at2222 + 60_000))).toBe(false);
-		expect(isMinuteOfHour(22, "UTC", new Date(at2222))).toBe(false);
+describe("isHourlyWake", () => {
+	it("is true from 2 minutes before :22 to 5 minutes after, device time", () => {
+		expect(isHourlyWake(22, IN, new Date(at2222))).toBe(true);
+		expect(isHourlyWake(22, IN, new Date(at2222 - 2000))).toBe(true);
+		expect(isHourlyWake(22, IN, new Date(at2222 - 120_000))).toBe(true);
+		expect(isHourlyWake(22, IN, new Date(at2222 + 4 * 60_000))).toBe(true);
+		expect(isHourlyWake(22, IN, new Date(at2222 - 121_000))).toBe(false);
+		expect(isHourlyWake(22, IN, new Date(at2222 + 5 * 60_000 + 1000))).toBe(
+			false,
+		);
+		expect(isHourlyWake(22, "UTC", new Date(at2222))).toBe(false);
 	});
 });
