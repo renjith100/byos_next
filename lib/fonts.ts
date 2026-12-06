@@ -8,7 +8,28 @@ const fontPaths = {
 	blockKie: path.join(process.cwd(), "public", "fonts", "BlockKie.ttf"),
 	geneva9: path.join(process.cwd(), "public", "fonts", "geneva-9.ttf"),
 	inter: path.join(process.cwd(), "public", "fonts", "Inter_18pt-Regular.ttf"),
+	// Malayalam (the Nilapadu screen). Two static files: with the variable
+	// font, Takumi ignores fontWeight and draws everything regular.
+	malayalam: path.join(
+		process.cwd(),
+		"public",
+		"fonts",
+		"NotoSerifMalayalam-Regular.ttf",
+	),
+	malayalamBold: path.join(
+		process.cwd(),
+		"public",
+		"fonts",
+		"NotoSerifMalayalam-Bold.ttf",
+	),
 };
+
+/** Font files that are another weight of a family, not a family of their own:
+ * `font-malayalam` with fontWeight 700 picks the bold file. */
+const fontFamilyWeights: Record<string, { family: string; weight: 400 | 700 }> =
+	{
+		malayalamBold: { family: "malayalam", weight: 700 },
+	};
 
 // System fonts configuration
 export const fontSans = FontSans({
@@ -94,7 +115,6 @@ export const loadFont = cache(() => {
 export const getTakumiFonts = () => {
 	const fonts = loadFont();
 	if (!fonts) return [];
-	const weight = 400 as const;
 	const style = "normal" as const;
 
 	const takumiFonts = Object.entries(fonts).map(([fontName, fontBuffer]) => {
@@ -104,10 +124,11 @@ export const getTakumiFonts = () => {
 		}
 		data = Uint8Array.from(fontBuffer).buffer;
 
+		const family = fontFamilyWeights[fontName];
 		return {
-			name: fontName,
+			name: family?.family ?? fontName,
 			data: data,
-			weight: weight,
+			weight: family?.weight ?? 400,
 			style: style,
 		};
 	});

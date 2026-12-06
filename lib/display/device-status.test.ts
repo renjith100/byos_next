@@ -56,3 +56,27 @@ describe("from the device's headers to the picture and back", () => {
 		).toEqual({ battery: 100, wifi: 4 });
 	});
 });
+
+describe("time zone in the picture's address", () => {
+	it("adds a known zone and reads it back", () => {
+		const q = deviceStatusQuery(
+			{ batteryVoltage: null, rssi: null },
+			"Asia/Kolkata",
+		);
+		expect(q).toBe("tz=Asia%2FKolkata");
+		expect(parseDeviceStatus(new URLSearchParams(q))).toEqual({
+			battery: undefined,
+			wifi: undefined,
+			timezone: "Asia/Kolkata",
+		});
+	});
+
+	it("leaves out a zone Intl doesn't know", () => {
+		expect(
+			deviceStatusQuery({ batteryVoltage: null, rssi: null }, "Mars/Base"),
+		).toBe("");
+		expect(
+			parseDeviceStatus(new URLSearchParams("battery=50&tz=Mars/Base")),
+		).toEqual({ battery: 50, wifi: undefined });
+	});
+});
