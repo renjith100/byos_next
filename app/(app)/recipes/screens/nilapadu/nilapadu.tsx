@@ -41,6 +41,9 @@ export const dataSchema = z.object({
 	now: z.string().default(""),
 	topic: z.string().default(""),
 	headline: z.string().default(""),
+	// The outlet whose headline is shown, and when it published it.
+	headlineOutlet: z.string().default(""),
+	headlineAt: z.string().default(""),
 	covered: count.default(0),
 	total: count.default(0),
 	lastReportAt: z.string().default(""),
@@ -56,6 +59,9 @@ type ApiTop = {
 	lead: {
 		topic: string | null;
 		headline: string;
+		headlineOutlet: string | null;
+		// Newer than headlineOutlet: an older Nilapadu doesn't send it.
+		headlineAt?: string;
 		lastReportAt: string;
 		outlets: { covered: number; total: number };
 		fronts: { name: string; covered: number; total: number }[];
@@ -129,6 +135,9 @@ export async function getNilapaduData(
 			...base,
 			topic: clean(lead.topic ?? ""),
 			headline: clean(lead.headline),
+			headlineOutlet: clean(lead.headlineOutlet ?? ""),
+			// Until Nilapadu sends headlineAt, the story's last report stands in.
+			headlineAt: lead.headlineAt ?? lead.lastReportAt ?? "",
 			covered: lead.outlets.covered,
 			total: lead.outlets.total,
 			lastReportAt: lead.lastReportAt ?? "",
@@ -276,6 +285,7 @@ export default function Nilapadu({
 			: "";
 	const next = nextRedraw(now, tz);
 	const lastReport = timeAgo(data.lastReportAt, now);
+	const headlineAgo = timeAgo(data.headlineAt, now);
 	// No headline means no usable story (e.g. the runtime gave up waiting and
 	// used empty data): say Nilapadu isn't available rather than "0 of 0".
 	const message =
@@ -372,6 +382,19 @@ export default function Nilapadu({
 						>
 							{data.headline}
 						</div>
+						{/* Who wrote that headline and when, as text: outlet icons don't print well on the board. */}
+						{data.headlineOutlet ? (
+							<Row style={{ fontSize: 18, marginTop: 2 }}>
+								<span style={{ fontWeight: 700, ...mlFont }}>
+									{data.headlineOutlet}
+								</span>
+								{headlineAgo ? (
+									<span style={{ marginLeft: 8, ...mlFont }}>
+										{headlineAgo}
+									</span>
+								) : null}
+							</Row>
+						) : null}
 						<Row style={{ fontSize: 18, marginTop: 4 }}>
 							{`${data.total} മാധ്യമങ്ങളിൽ ${data.covered} എണ്ണം റിപ്പോർട്ട് ചെയ്തു`}
 							{lastReport ? <Dot /> : null}
