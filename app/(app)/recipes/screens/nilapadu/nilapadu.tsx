@@ -60,7 +60,7 @@ type ApiTop = {
 		topic: string | null;
 		headline: string;
 		headlineOutlet: string | null;
-		// Newer than headlineOutlet: an older Nilapadu doesn't send it.
+		// Sent since renjith100/nilapadu#56; optional so an older response still parses.
 		headlineAt?: string;
 		lastReportAt: string;
 		outlets: { covered: number; total: number };
@@ -136,8 +136,9 @@ export async function getNilapaduData(
 			topic: clean(lead.topic ?? ""),
 			headline: clean(lead.headline),
 			headlineOutlet: clean(lead.headlineOutlet ?? ""),
-			// Until Nilapadu sends headlineAt, the story's last report stands in.
-			headlineAt: lead.headlineAt ?? lead.lastReportAt ?? "",
+			// No stand-in when it's missing: lastReportAt can be another outlet's
+			// report, and printing it next to this outlet would be wrong.
+			headlineAt: lead.headlineAt ?? "",
 			covered: lead.outlets.covered,
 			total: lead.outlets.total,
 			lastReportAt: lead.lastReportAt ?? "",
@@ -254,11 +255,17 @@ function Front({ name, covered, total }: z.infer<typeof front>) {
 
 /**
  * Smaller type for longer headlines, so the whole headline and the outlet
- * line under it fit above the fronts. Tuned by rendering the longest
- * headline in each band on the 800×480 screen.
+ * line under it fit above the fronts, also when silent fronts show their
+ * മിണ്ടിയില്ല box. Tuned by rendering the longest headline in each band on
+ * the 800×480 screen.
  */
-const headlineSize = (text: string) =>
-	text.length > 110 ? 24 : text.length > 70 ? 29 : text.length > 45 ? 34 : 40;
+function headlineSize(text: string): number {
+	if (text.length > 170) return 21;
+	if (text.length > 110) return 24;
+	if (text.length > 70) return 29;
+	if (text.length > 45) return 34;
+	return 40;
+}
 
 export default function Nilapadu({
 	width = DEFAULT_IMAGE_WIDTH,
@@ -469,9 +476,9 @@ export const definition: RecipeDefinition<
 		tags: ["news", "malayalam", "nilapadu"],
 		author: { name: "renjith100", github: "renjith100" },
 		category: "display-components",
-		version: "0.1.0",
+		version: "0.2.0",
 		createdAt: "2026-12-06T00:00:00Z",
-		updatedAt: "2026-12-06T00:00:00Z",
+		updatedAt: "2026-12-07T00:00:00Z",
 	},
 	paramsSchema,
 	dataSchema,
