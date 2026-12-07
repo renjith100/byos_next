@@ -41,6 +41,9 @@ export const dataSchema = z.object({
 	now: z.string().default(""),
 	topic: z.string().default(""),
 	headline: z.string().default(""),
+	// The outlet whose headline is shown, and when it published it.
+	headlineOutlet: z.string().default(""),
+	headlineAt: z.string().default(""),
 	covered: count.default(0),
 	total: count.default(0),
 	lastReportAt: z.string().default(""),
@@ -56,6 +59,9 @@ type ApiTop = {
 	lead: {
 		topic: string | null;
 		headline: string;
+		headlineOutlet: string | null;
+		// Sent since renjith100/nilapadu#56; optional so an older response still parses.
+		headlineAt?: string;
 		lastReportAt: string;
 		outlets: { covered: number; total: number };
 		fronts: { name: string; covered: number; total: number }[];
@@ -129,6 +135,10 @@ export async function getNilapaduData(
 			...base,
 			topic: clean(lead.topic ?? ""),
 			headline: clean(lead.headline),
+			headlineOutlet: clean(lead.headlineOutlet ?? ""),
+			// No stand-in when it's missing: lastReportAt can be another outlet's
+			// report, and printing it next to this outlet would be wrong.
+			headlineAt: lead.headlineAt ?? "",
 			covered: lead.outlets.covered,
 			total: lead.outlets.total,
 			lastReportAt: lead.lastReportAt ?? "",
@@ -243,9 +253,19 @@ function Front({ name, covered, total }: z.infer<typeof front>) {
 	);
 }
 
-/** Smaller type for longer headlines, so the whole headline always fits. */
-const headlineSize = (text: string) =>
-	text.length > 110 ? 26 : text.length > 70 ? 31 : 40;
+/**
+ * Smaller type for longer headlines, so the whole headline and the outlet
+ * line under it fit above the fronts, also when silent fronts show their
+ * മിണ്ടിയില്ല box. Tuned by rendering the longest headline in each band on
+ * the 800×480 screen.
+ */
+function headlineSize(text: string): number {
+	if (text.length > 170) return 21;
+	if (text.length > 110) return 24;
+	if (text.length > 70) return 29;
+	if (text.length > 45) return 34;
+	return 40;
+}
 
 export default function Nilapadu({
 	width = DEFAULT_IMAGE_WIDTH,
@@ -276,6 +296,7 @@ export default function Nilapadu({
 			: "";
 	const next = nextRedraw(now, tz);
 	const lastReport = timeAgo(data.lastReportAt, now);
+	const headlineAgo = timeAgo(data.headlineAt, now);
 	// No headline means no usable story (e.g. the runtime gave up waiting and
 	// used empty data): say Nilapadu isn't available rather than "0 of 0".
 	const message =
@@ -317,6 +338,7 @@ export default function Nilapadu({
 					style={{
 						display: "flex",
 						height: 4,
+						flexShrink: 0,
 						backgroundColor: "black",
 						marginTop: 6,
 					}}
@@ -326,6 +348,7 @@ export default function Nilapadu({
 					style={{
 						display: "flex",
 						height: 1,
+						flexShrink: 0,
 						backgroundColor: "black",
 						marginTop: 3,
 					}}
@@ -372,6 +395,19 @@ export default function Nilapadu({
 						>
 							{data.headline}
 						</div>
+						{/* Who wrote that headline and when, as text: outlet icons don't print well on the board. */}
+						{data.headlineOutlet ? (
+							<Row style={{ fontSize: 18, marginTop: 2 }}>
+								<span style={{ fontWeight: 700, ...mlFont }}>
+									{data.headlineOutlet}
+								</span>
+								{headlineAgo ? (
+									<span style={{ marginLeft: 8, ...mlFont }}>
+										{headlineAgo}
+									</span>
+								) : null}
+							</Row>
+						) : null}
 						<Row style={{ fontSize: 18, marginTop: 4 }}>
 							{`${data.total} മാധ്യമങ്ങളിൽ ${data.covered} എണ്ണം റിപ്പോർട്ട് ചെയ്തു`}
 							{lastReport ? <Dot /> : null}
@@ -381,7 +417,12 @@ export default function Nilapadu({
 						<div className={ML} style={{ display: "flex", flexGrow: 1 }} />
 						<div
 							className={ML}
-							style={{ display: "flex", height: 2, backgroundColor: "black" }}
+							style={{
+								display: "flex",
+								height: 2,
+								flexShrink: 0,
+								backgroundColor: "black",
+							}}
 						/>
 						<Row style={{ justifyContent: "space-between", marginTop: 10 }}>
 							{data.fronts.map((f) => (
@@ -435,9 +476,9 @@ export const definition: RecipeDefinition<
 		tags: ["news", "malayalam", "nilapadu"],
 		author: { name: "renjith100", github: "renjith100" },
 		category: "display-components",
-		version: "0.1.0",
+		version: "0.2.0",
 		createdAt: "2026-12-06T00:00:00Z",
-		updatedAt: "2026-12-06T00:00:00Z",
+		updatedAt: "2026-12-07T00:00:00Z",
 	},
 	paramsSchema,
 	dataSchema,
