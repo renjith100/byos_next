@@ -252,9 +252,13 @@ function Front({ name, covered, total }: z.infer<typeof front>) {
 	);
 }
 
-/** Smaller type for longer headlines, so the whole headline always fits. */
+/**
+ * Smaller type for longer headlines, so the whole headline and the outlet
+ * line under it fit above the fronts. Tuned by rendering the longest
+ * headline in each band on the 800×480 screen.
+ */
 const headlineSize = (text: string) =>
-	text.length > 110 ? 26 : text.length > 70 ? 31 : 40;
+	text.length > 110 ? 24 : text.length > 70 ? 29 : text.length > 45 ? 34 : 40;
 
 export default function Nilapadu({
 	width = DEFAULT_IMAGE_WIDTH,
@@ -327,6 +331,7 @@ export default function Nilapadu({
 					style={{
 						display: "flex",
 						height: 4,
+						flexShrink: 0,
 						backgroundColor: "black",
 						marginTop: 6,
 					}}
@@ -336,6 +341,7 @@ export default function Nilapadu({
 					style={{
 						display: "flex",
 						height: 1,
+						flexShrink: 0,
 						backgroundColor: "black",
 						marginTop: 3,
 					}}
@@ -404,7 +410,12 @@ export default function Nilapadu({
 						<div className={ML} style={{ display: "flex", flexGrow: 1 }} />
 						<div
 							className={ML}
-							style={{ display: "flex", height: 2, backgroundColor: "black" }}
+							style={{
+								display: "flex",
+								height: 2,
+								flexShrink: 0,
+								backgroundColor: "black",
+							}}
 						/>
 						<Row style={{ justifyContent: "space-between", marginTop: 10 }}>
 							{data.fronts.map((f) => (
